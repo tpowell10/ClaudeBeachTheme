@@ -1,5 +1,5 @@
 import { atom, read, update } from 'claude-code'
-import type { EngineInterface, Register, ThemeColors, ThemeSetArgs } from 'claude-code'
+import type { ElementTable, EngineInterface, Register, ThemeColors, ThemeSetArgs } from 'claude-code'
 
 import type { Limit } from '../types'
 import { makeColors } from './make-colors.js'
@@ -138,6 +138,8 @@ function altFor(stage: Stage, weather: Weather): string {
 }
 
 const NAMES: Record<string, string> = { five_hour: '5-hour', seven_day: 'Weekly', spend_limit: 'Spend' }
+// Short names for the one-line forms: VS Code's band and the status line.
+const SHORT: Record<string, string> = { five_hour: '5h', seven_day: 'Wk', spend_limit: 'Spend' }
 
 // Bar colors from the scene: turquoise water, sunset orange, then hot coral.
 function levelColor(percent: number): string {
@@ -148,17 +150,31 @@ function levelColor(percent: number): string {
 
 const WIDTH = 14
 
-function resetsIn(resetsAt: string | undefined, now: number): string {
+// The time left in a window, as `9h 50m`; '' with no reset, 'now' once past it.
+function timeLeft(resetsAt: string | undefined, now: number): string {
   if (resetsAt === undefined) return ''
   const ms = Date.parse(resetsAt) - now
-  if (!Number.isFinite(ms) || ms <= 0) return 'resetting'
+  if (!Number.isFinite(ms) || ms <= 0) return 'now'
   const minutes = Math.round(ms / 60000)
   const days = Math.floor(minutes / 1440)
   const hours = Math.floor((minutes % 1440) / 60)
   const mins = minutes % 60
-  if (days > 0) return `resets in ${days}d ${hours}h`
-  if (hours > 0) return `resets in ${hours}h ${mins}m`
-  return `resets in ${mins}m`
+  if (days > 0) return `${days}d ${hours}h`
+  if (hours > 0) return `${hours}h ${mins}m`
+  return `${mins}m`
+}
+
+function resetsIn(resetsAt: string | undefined, now: number): string {
+  const left = timeLeft(resetsAt, now)
+  if (left === '') return ''
+  return left === 'now' ? 'resetting' : `resets in ${left}`
+}
+
+// One window in a line: `5h 48% · 20m`.
+function compact(l: Limit, now: number): string {
+  const left = timeLeft(l.resetsAt, now)
+  const name = SHORT[l.kind] ?? l.kind
+  return `${name} ${Math.round(l.percentUsed)}%${left === '' ? '' : ` · ${left}`}`
 }
 
 // The scene on screen now, and its key, once the app has taken it.
@@ -202,11 +218,50 @@ async function apply($: EngineInterface, scene: Scene, announce: boolean) {
 async function record($: EngineInterface, list: readonly Limit[]) {
   const copy = list.map(l => ({ kind: l.kind, percentUsed: l.percentUsed, resetsAt: l.resetsAt }))
   await update($, limits, () => copy)
-  // The status line names the windows the scene reads, so its number matches.
+  // The status line names the windows the scene reads, so its number matches:
+  // `5h 48% · 20m | Wk 43% · 9h 50m`, the time left as of this reading.
+  const now = await $.clock.now()
   const parts = copy
     .filter(l => l.kind === 'five_hour' || l.kind === 'seven_day')
-    .map(l => `${NAMES[l.kind]} ${Math.round(l.percentUsed)}%`)
-  $.ui.status(parts.length === 0 ? undefined : parts.join(' · '))
+    .map(l => compact(l, now))
+  $.ui.status(parts.length === 0 ? undefined : parts.join('  |  '))
+}
+
+// VS Code: one quiet line, no card, no bars, in the editor's own colors so it
+// sits in the chat rather than on it: `5h 48% · 20m  |  Wk 43% · 9h 50m`.
+async function vscodeRow(
+  $: EngineInterface,
+  list: readonly Limit[] | null,
+  { Box, Text }: Pick<ElementTable<'vscode'>, 'Box' | 'Text'>,
+) {
+  if (list === null || list.length === 0) {
+    const note = list === null ? 'Usage appears after the first reply' : 'This account reports no usage limits'
+    return (
+      <Box flexDirection="row" justifyContent="center">
+        <Text dimColor size="footnote">{note}</Text>
+      </Box>
+    )
+  }
+  const now = await $.clock.now()
+  return (
+    <Box flexDirection="row" flexWrap="wrap" justifyContent="center" alignItems="center" columnGap={2}>
+      {list.map((l, i) => {
+        const left = timeLeft(l.resetsAt, now)
+        return (
+          <Box key={l.kind} flexDirection="row" alignItems="center" columnGap={2}>
+            {i === 0 ? null : <Text dimColor size="footnote">|</Text>}
+            <Box flexDirection="row" alignItems="center" gap={1}>
+              <Text size="footnote" weight="semibold">{SHORT[l.kind] ?? l.kind}</Text>
+              <Text size="footnote" tabular weight="bold" color={levelColor(l.percentUsed)}>
+                {`${Math.round(l.percentUsed)}%`}
+              </Text>
+              {left === '' ? null : <Text size="footnote" dimColor>{`· ${left}`}</Text>}
+            </Box>
+          </Box>
+        )
+      })}
+    </Box>
+  )
 }
 
 export const register: Register = on => {
@@ -255,6 +310,7 @@ export const register: Register = on => {
     if (e.props.hasSurvey) return next(e)
     const list = await read($, limits)
     const { Box, Text } = $.ui.resolve(e)
+    if (e.surface === 'vscode') return vscodeRow($, list, { Box, Text })
     // A solid dark card with light text, readable over any part of the scene.
     const card = {
       width: '100%',
