@@ -38,6 +38,7 @@ A new session loads the theme when it starts.
 | --- | --- |
 | Claude desktop app and mobile app | Everything: the scene, the usage card, message colors and the dark palette |
 | Claude Code in a terminal | The usage card and the status line; terminals draw no backdrop |
+| Claude Code in VS Code | A single slim usage line above the prompt (no card or bars) and the status line |
 | Regular claude.ai chats | Not supported: the theme runs in Claude Code sessions |
 
 Usage figures come from a Claude subscription. They appear after the first reply of a session; until then the card says so and the scene shows dawn. An account with no usage limits (an API key, for instance) stays at dawn, and the card says the account reports no limits. Some company accounts only allow approved plugins.
@@ -77,7 +78,7 @@ Each window gets a solid bar and its percentage, in the scene's colors:
 | 50–79% | Sunset orange |
 | 80% and up | Coral |
 
-The card also says when each window resets, and the status line repeats the two numbers the scene reads, such as `5-hour 34% · Weekly 9%`. A toast tells you when the time of day changes or a storm rolls in.
+The card also says when each window resets, and the status line repeats the two windows the scene reads, such as `5h 34% · 3h 0m  |  Wk 9% · 4d 3h`. A toast tells you when the time of day changes or a storm rolls in.
 
 ## Message colors
 
