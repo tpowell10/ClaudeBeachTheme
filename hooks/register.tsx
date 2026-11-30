@@ -271,20 +271,19 @@ export const register: Register = on => {
 
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
     if (e.props.hasSurvey) return next(e)
+    // VS Code shows the status line right above the prompt, which already
+    // reads `5h 52% · 10m | Wk 44% · 9h 40m`: no card there.
+    if (e.surface === 'vscode') return next(e)
     const list = await read($, limits)
     const { Box, Text } = $.ui.resolve(e)
-    // VS Code's band is narrower and wraps the windows onto two rows: keep
-    // them side by side there, with shorter bars, as the desktop app shows them.
-    const vscode = e.surface === 'vscode'
-    const bar = vscode ? 10 : WIDTH
     // A solid dark card with light text, readable over any part of the scene.
     const card = {
       width: '100%',
       flexDirection: 'row',
-      flexWrap: vscode ? 'nowrap' : 'wrap',
+      flexWrap: 'wrap',
       justifyContent: 'center',
       alignItems: 'center',
-      columnGap: vscode ? 3 : 4,
+      columnGap: 4,
       rowGap: 1,
       paddingX: 2,
       paddingY: 1,
@@ -307,16 +306,16 @@ export const register: Register = on => {
       <Box {...card}>
         {list.map(l => {
           const color = levelColor(l.percentUsed)
-          const filled = Math.max(0, Math.min(bar, Math.round((l.percentUsed / 100) * bar)))
+          const filled = Math.max(0, Math.min(WIDTH, Math.round((l.percentUsed / 100) * WIDTH)))
           const when = resetsIn(l.resetsAt, now)
           return (
-            <Box key={l.kind} flexDirection="row" flexShrink={0} alignItems="center" gap={1}>
+            <Box key={l.kind} flexDirection="row" alignItems="center" gap={1}>
               <Text weight="semibold" color="#f7f5fc">
                 {NAMES[l.kind] ?? l.kind}
               </Text>
               <Text mono>
                 <Text color={color}>{'━'.repeat(filled)}</Text>
-                <Text color="#3a3850">{'━'.repeat(bar - filled)}</Text>
+                <Text color="#3a3850">{'━'.repeat(WIDTH - filled)}</Text>
               </Text>
               <Text tabular weight="bold" color={color}>
                 {`${Math.round(l.percentUsed)}%`}

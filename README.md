@@ -38,7 +38,7 @@ A new session loads the theme when it starts.
 | --- | --- |
 | Claude desktop app and mobile app | Everything: the scene, the usage card, message colors and the dark palette |
 | Claude Code in a terminal | The usage card and the status line; terminals draw no backdrop |
-| Claude Code in VS Code | The usage card, kept on one row, and the status line |
+| Claude Code in VS Code | The status line above the prompt (`5h 52% · 10m  \|  Wk 44% · 9h 40m`); no card |
 | Regular claude.ai chats | Not supported: the theme runs in Claude Code sessions |
 
 Usage figures come from a Claude subscription. They appear after the first reply of a session; until then the card says so and the scene shows dawn. An account with no usage limits (an API key, for instance) stays at dawn, and the card says the account reports no limits. Some company accounts only allow approved plugins.
