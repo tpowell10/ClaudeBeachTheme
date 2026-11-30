@@ -103,7 +103,7 @@ test('before any reading the card says usage comes after the first reply', async
   await ui.unmount()
 })
 
-test('VS Code gets one quiet line with no card, and the status line matches it', async ($, on) => {
+test('VS Code gets the same card on one row, and the status line is compact', async ($, on) => {
   const statuses: (string | undefined)[] = []
   on('session.usage', () => ({ value: { startedAt: 0, context: CONTEXT, rateLimits: limits(48, 43) } }))
   on('theme.set', () => ({ value: { isDrawn: true, requestId: 'theme' } }))
@@ -118,12 +118,11 @@ test('VS Code gets one quiet line with no card, and the status line matches it',
   expect(statuses.at(-1)).toBe('5h 48% · 3h 0m  |  Wk 43% · 4d 3h')
 
   const ui = await $.ui.mount({ ...ABOVE_PROMPT, surface: 'vscode' })
-  expect((await ui.find({ type: 'Text', text: /^5h$/ }))?.text).toBe('5h')
+  expect((await ui.find({ type: 'Text', text: /^5-hour$/ }))?.text).toBe('5-hour')
   expect((await ui.find({ type: 'Text', text: /^48%$/ }))?.text).toBe('48%')
-  expect((await ui.find({ type: 'Text', text: /^Wk$/ }))?.text).toBe('Wk')
-  expect((await ui.find({ type: 'Text', text: /^· 4d 3h$/ }))?.text).toBe('· 4d 3h')
-  // No bars and no "resets in" wording: those belong to the desktop card.
-  expect(await ui.find({ type: 'Text', text: /━/ })).toBe(undefined)
-  expect(await ui.find({ type: 'Text', text: /resets in/ })).toBe(undefined)
+  expect((await ui.find({ type: 'Text', text: /^Weekly$/ }))?.text).toBe('Weekly')
+  expect((await ui.find({ type: 'Text', text: /resets in 4d/ }))?.text).toBe('resets in 4d 3h')
+  // Ten-wide bars in VS Code, against fourteen on desktop.
+  expect((await ui.find({ type: 'Text', text: /^━+$/ }))?.text).toBe('━'.repeat(10))
   await ui.unmount()
 })

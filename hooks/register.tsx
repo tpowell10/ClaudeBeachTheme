@@ -1,5 +1,5 @@
 import { atom, read, update } from 'claude-code'
-import type { ElementTable, EngineInterface, Register, ThemeColors, ThemeSetArgs } from 'claude-code'
+import type { EngineInterface, Register, ThemeColors, ThemeSetArgs } from 'claude-code'
 
 import type { Limit } from '../types'
 import { makeColors } from './make-colors.js'
@@ -227,43 +227,6 @@ async function record($: EngineInterface, list: readonly Limit[]) {
   $.ui.status(parts.length === 0 ? undefined : parts.join('  |  '))
 }
 
-// VS Code: one quiet line, no card, no bars, in the editor's own colors so it
-// sits in the chat rather than on it: `5h 48% · 20m  |  Wk 43% · 9h 50m`.
-async function vscodeRow(
-  $: EngineInterface,
-  list: readonly Limit[] | null,
-  { Box, Text }: Pick<ElementTable<'vscode'>, 'Box' | 'Text'>,
-) {
-  if (list === null || list.length === 0) {
-    const note = list === null ? 'Usage appears after the first reply' : 'This account reports no usage limits'
-    return (
-      <Box flexDirection="row" justifyContent="center">
-        <Text dimColor size="footnote">{note}</Text>
-      </Box>
-    )
-  }
-  const now = await $.clock.now()
-  return (
-    <Box flexDirection="row" flexWrap="wrap" justifyContent="center" alignItems="center" columnGap={2}>
-      {list.map((l, i) => {
-        const left = timeLeft(l.resetsAt, now)
-        return (
-          <Box key={l.kind} flexDirection="row" alignItems="center" columnGap={2}>
-            {i === 0 ? null : <Text dimColor size="footnote">|</Text>}
-            <Box flexDirection="row" alignItems="center" gap={1}>
-              <Text size="footnote" weight="semibold">{SHORT[l.kind] ?? l.kind}</Text>
-              <Text size="footnote" tabular weight="bold" color={levelColor(l.percentUsed)}>
-                {`${Math.round(l.percentUsed)}%`}
-              </Text>
-              {left === '' ? null : <Text size="footnote" dimColor>{`· ${left}`}</Text>}
-            </Box>
-          </Box>
-        )
-      })}
-    </Box>
-  )
-}
-
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     for (const [stage, built] of Object.entries(BUILT)) {
@@ -310,15 +273,18 @@ export const register: Register = on => {
     if (e.props.hasSurvey) return next(e)
     const list = await read($, limits)
     const { Box, Text } = $.ui.resolve(e)
-    if (e.surface === 'vscode') return vscodeRow($, list, { Box, Text })
+    // VS Code's band is narrower and wraps the windows onto two rows: keep
+    // them side by side there, with shorter bars, as the desktop app shows them.
+    const vscode = e.surface === 'vscode'
+    const bar = vscode ? 10 : WIDTH
     // A solid dark card with light text, readable over any part of the scene.
     const card = {
       width: '100%',
       flexDirection: 'row',
-      flexWrap: 'wrap',
+      flexWrap: vscode ? 'nowrap' : 'wrap',
       justifyContent: 'center',
       alignItems: 'center',
-      columnGap: 4,
+      columnGap: vscode ? 3 : 4,
       rowGap: 1,
       paddingX: 2,
       paddingY: 1,
@@ -341,16 +307,16 @@ export const register: Register = on => {
       <Box {...card}>
         {list.map(l => {
           const color = levelColor(l.percentUsed)
-          const filled = Math.max(0, Math.min(WIDTH, Math.round((l.percentUsed / 100) * WIDTH)))
+          const filled = Math.max(0, Math.min(bar, Math.round((l.percentUsed / 100) * bar)))
           const when = resetsIn(l.resetsAt, now)
           return (
-            <Box key={l.kind} flexDirection="row" alignItems="center" gap={1}>
+            <Box key={l.kind} flexDirection="row" flexShrink={0} alignItems="center" gap={1}>
               <Text weight="semibold" color="#f7f5fc">
                 {NAMES[l.kind] ?? l.kind}
               </Text>
               <Text mono>
                 <Text color={color}>{'━'.repeat(filled)}</Text>
-                <Text color="#3a3850">{'━'.repeat(WIDTH - filled)}</Text>
+                <Text color="#3a3850">{'━'.repeat(bar - filled)}</Text>
               </Text>
               <Text tabular weight="bold" color={color}>
                 {`${Math.round(l.percentUsed)}%`}

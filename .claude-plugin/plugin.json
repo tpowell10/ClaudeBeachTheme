@@ -1,6 +1,6 @@
 {
   "name": "gulf-sunset",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "description": "A beach theme that moves from dawn to night with your 5-hour usage, with your limits always in view",
   "license": "MIT",
   "types": "./types/index.d.ts"
